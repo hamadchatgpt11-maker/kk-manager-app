@@ -5,12 +5,12 @@ import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import 'package:webview_flutter_android/webview_flutter_android.dart';
 
-// Site ka address. Public site ke liye sirf yahi line badlein.
-const String kSiteUrl = 'https://kutubkhana.web.app';
+const String kPrefKey = 'site_url';
 const Color kBrand = Color(0xFF1B5E20);
 
 void main() {
@@ -31,12 +31,127 @@ class KkApp extends StatelessWidget {
         title: 'Kutub Khana Manager',
         debugShowCheckedModeBanner: false,
         theme: ThemeData(colorSchemeSeed: kBrand, useMaterial3: true),
-        home: const HomePage(),
+        home: const Gate(),
       );
 }
 
+String? normalizeUrl(String raw) {
+  var t = raw.trim().toLowerCase().replaceAll(' ', '');
+  if (t.isEmpty) return null;
+  if (!t.startsWith('http')) t = 'https://$t';
+  var u = Uri.tryParse(t);
+  if (u == null || u.host.isEmpty) return null;
+  if (!u.host.contains('.')) u = Uri.parse('https://${u.host}.web.app');
+  return Uri(scheme: 'https', host: u.host).toString();
+}
+
+class Gate extends StatefulWidget {
+  const Gate({super.key});
+  @override
+  State<Gate> createState() => _GateState();
+}
+
+class _GateState extends State<Gate> {
+  String? _url;
+  bool _ready = false;
+  @override
+  void initState() {
+    super.initState();
+    SharedPreferences.getInstance().then((p) {
+      setState(() {
+        _url = p.getString(kPrefKey);
+        _ready = true;
+      });
+    });
+  }
+
+  Future<void> _set(String? u) async {
+    final p = await SharedPreferences.getInstance();
+    if (u == null) {
+      await p.remove(kPrefKey);
+    } else {
+      await p.setString(kPrefKey, u);
+    }
+    setState(() => _url = u);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_ready) return const Scaffold(backgroundColor: Colors.white);
+    if (_url == null) return SetupPage(onSave: _set);
+    return HomePage(key: ValueKey(_url), url: _url!, onChangeLink: () => _set(null));
+  }
+}
+
+class SetupPage extends StatefulWidget {
+  final Future<void> Function(String?) onSave;
+  const SetupPage({super.key, required this.onSave});
+  @override
+  State<SetupPage> createState() => _SetupPageState();
+}
+
+class _SetupPageState extends State<SetupPage> {
+  final _ctl = TextEditingController();
+  String? _err;
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.white,
+      body: SafeArea(
+        child: Directionality(
+          textDirection: TextDirection.rtl,
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+              Image.asset('assets/icon.png', width: 96, height: 96),
+              const SizedBox(height: 20),
+              const Text('اپنی سائٹ کا لنک لکھیں',
+                  style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
+              const SizedBox(height: 8),
+              const Text('یہ لنک آپ کو دیا گیا ہوگا، مثلاً  yourshop.web.app',
+                  textAlign: TextAlign.center, style: TextStyle(fontSize: 15)),
+              const SizedBox(height: 20),
+              Directionality(
+                textDirection: TextDirection.ltr,
+                child: TextField(
+                  controller: _ctl,
+                  keyboardType: TextInputType.url,
+                  autocorrect: false,
+                  decoration: InputDecoration(
+                    border: const OutlineInputBorder(),
+                    hintText: 'yourshop.web.app',
+                    errorText: _err,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              SizedBox(
+                width: double.infinity,
+                height: 48,
+                child: FilledButton(
+                  onPressed: () {
+                    final u = normalizeUrl(_ctl.text);
+                    if (u == null) {
+                      setState(() => _err = 'لنک درست نہیں');
+                      return;
+                    }
+                    widget.onSave(u);
+                  },
+                  child: const Text('آگے چلیں', style: TextStyle(fontSize: 18)),
+                ),
+              ),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class HomePage extends StatefulWidget {
-  const HomePage({super.key});
+  final String url;
+  final VoidCallback onChangeLink;
+  const HomePage({super.key, required this.url, required this.onChangeLink});
   @override
   State<HomePage> createState() => _HomePageState();
 }
@@ -64,7 +179,7 @@ class _HomePageState extends State<HomePage> {
         },
         onNavigationRequest: (req) {
           final u = Uri.parse(req.url);
-          final inside = u.host.endsWith('.web.app') ||
+          final inside = u.host == Uri.parse(widget.url).host ||
               u.host.endsWith('firebaseapp.com') ||
               u.host.endsWith('accounts.google.com') ||
               u.host.endsWith('googleapis.com');
@@ -76,7 +191,7 @@ class _HomePageState extends State<HomePage> {
           return NavigationDecision.prevent;
         },
       ))
-      ..loadRequest(Uri.parse(kSiteUrl));
+      ..loadRequest(Uri.parse(widget.url));
 
     final p = _c.platform;
     if (p is AndroidWebViewController) {
@@ -155,10 +270,14 @@ class _HomePageState extends State<HomePage> {
                   FilledButton.icon(
                     onPressed: () {
                       setState(() => _failed = false);
-                      _c.loadRequest(Uri.parse(kSiteUrl));
+                      _c.loadRequest(Uri.parse(widget.url));
                     },
                     icon: const Icon(Icons.refresh),
                     label: const Text('Dobara koshish karein'),
+                  ),
+                  TextButton(
+                    onPressed: widget.onChangeLink,
+                    child: const Text('Link badlein'),
                   ),
                 ]),
               ),
