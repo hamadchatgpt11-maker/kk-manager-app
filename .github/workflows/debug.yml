@@ -19,6 +19,8 @@ jobs:
           sed -i 's#<application#<uses-permission android:name="android.permission.INTERNET"/>\n    <uses-permission android:name="android.permission.RECORD_AUDIO"/>\n    <uses-permission android:name="android.permission.CAMERA"/>\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>\n    <application#' $M
           sed -i 's#android:label="[^"]*"#android:label="Kutub Khana"#' $M
       - run: flutter pub get
+      - run: dart run flutter_launcher_icons
+      - run: dart run flutter_native_splash:create
       - run: flutter build apk --debug
       - uses: actions/upload-artifact@v4
         with:

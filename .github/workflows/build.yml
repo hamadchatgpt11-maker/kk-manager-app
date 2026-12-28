@@ -43,6 +43,8 @@ jobs:
           open(p,'w').write(s)
           PY
       - run: flutter pub get
+      - run: dart run flutter_launcher_icons
+      - run: dart run flutter_native_splash:create
       - run: flutter build appbundle --release
       - run: flutter build apk --release
       - uses: actions/upload-artifact@v4

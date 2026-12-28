@@ -1,6 +1,10 @@
+import 'dart:convert';
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import 'package:webview_flutter_android/webview_flutter_android.dart';
@@ -12,8 +16,10 @@ const Color kBrand = Color(0xFF1B5E20);
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
-    statusBarColor: kBrand,
-    statusBarIconBrightness: Brightness.light,
+    statusBarColor: Colors.white,
+    statusBarIconBrightness: Brightness.dark,
+    systemNavigationBarColor: Colors.white,
+    systemNavigationBarIconBrightness: Brightness.dark,
   ));
   runApp(const KkApp());
 }
@@ -46,12 +52,13 @@ class _HomePageState extends State<HomePage> {
     _c = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..setBackgroundColor(Colors.white)
+      ..addJavaScriptChannel('KK', onMessageReceived: (m) => _onNative(m.message))
       ..setNavigationDelegate(NavigationDelegate(
-        onPageStarted: (_) => setState(() {
+        onPageStarted: (_) { _c.runJavaScript(_bridgeJs); setState(() {
           _loading = true;
           _failed = false;
-        }),
-        onPageFinished: (_) => setState(() => _loading = false),
+        }); },
+        onPageFinished: (_) { _c.runJavaScript(_bridgeJs); setState(() => _loading = false); },
         onWebResourceError: (e) {
           if (e.isForMainFrame ?? true) setState(() => _failed = true);
         },
@@ -92,7 +99,30 @@ class _HomePageState extends State<HomePage> {
         }
       });
       p.setMediaPlaybackRequiresUserGesture(false);
+      p.setTextZoom(100);
     }
+  }
+
+  Future<void> _onNative(String raw) async {
+    try {
+      final m = jsonDecode(raw) as Map<String, dynamic>;
+      if (m['kind'] != 'share') return;
+      final dir = await getTemporaryDirectory();
+      final files = <XFile>[];
+      for (final f in (m['files'] as List)) {
+        final name = (f['name'] as String).replaceAll(RegExp(r'[\\/:*?"<>|]'), '_');
+        final path = '${dir.path}/$name';
+        await File(path).writeAsBytes(base64Decode(f['data'] as String));
+        files.add(XFile(path, mimeType: f['type'] as String?));
+      }
+      final text = (m['text'] as String?) ?? '';
+      final title = (m['title'] as String?) ?? '';
+      if (files.isNotEmpty) {
+        await Share.shareXFiles(files, text: text.isEmpty ? null : text, subject: title.isEmpty ? null : title);
+      } else if (text.isNotEmpty) {
+        await Share.share(text);
+      }
+    } catch (_) {}
   }
 
   @override
@@ -138,3 +168,26 @@ class _HomePageState extends State<HomePage> {
     );
   }
 }
+
+// Site ki share / download ko app ke asli share se jorta hai
+const String _bridgeJs = r"""
+(function(){
+ if(window.__kkBridge) return; window.__kkBridge=true;
+ function b64(f){return new Promise(function(res,rej){var r=new FileReader();r.onload=function(){res(String(r.result).split(',')[1]);};r.onerror=rej;r.readAsDataURL(f);});}
+ async function send(files,title,text){
+  var out=[]; for(var i=0;i<files.length;i++){var f=files[i]; out.push({name:f.name,type:f.type||'application/octet-stream',data:await b64(f)});}
+  KK.postMessage(JSON.stringify({kind:'share',title:title||'',text:text||'',files:out}));
+ }
+ navigator.canShare=function(d){return true;};
+ navigator.share=function(d){d=d||{};return send(d.files||[],d.title,d.text||d.url||'');};
+ var oc=HTMLAnchorElement.prototype.click;
+ HTMLAnchorElement.prototype.click=function(){
+  if(this.download && this.href && this.href.indexOf('blob:')===0){
+   var n=this.download;
+   fetch(this.href).then(function(r){return r.blob();}).then(function(bl){return send([new File([bl],n,{type:bl.type})],n,'');});
+   return;
+  }
+  return oc.apply(this,arguments);
+ };
+})();
+""";
