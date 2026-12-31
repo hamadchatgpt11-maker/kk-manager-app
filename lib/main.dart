@@ -10,7 +10,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import 'package:webview_flutter_android/webview_flutter_android.dart';
-import 'updater.dart';
 
 const String kPrefKey = 'site_url';
 const Color kBrand = Color(0xFF1B5E20);
@@ -80,8 +79,8 @@ class _GateState extends State<Gate> {
   @override
   Widget build(BuildContext context) {
     if (!_ready) return const Scaffold(backgroundColor: Colors.white);
-    if (_url == null) return UpdateGuard(child: SetupPage(onSave: _set));
-    return UpdateGuard(child: HomePage(key: ValueKey(_url), url: _url!, onChangeLink: () => _set(null)));
+    if (_url == null) return SetupPage(onSave: _set);
+    return HomePage(key: ValueKey(_url), url: _url!, onChangeLink: () => _set(null));
   }
 }
 
