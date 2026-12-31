@@ -23,7 +23,7 @@ jobs:
           s=open(p).read()
           if 'isCoreLibraryDesugaringEnabled' not in s:
               s=s.replace('compileOptions {','compileOptions {\n        isCoreLibraryDesugaringEnabled = true',1)
-              s+='\ndependencies {\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.0.4")\n}\n'
+              s+='\ndependencies {\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")\n}\n'
           open(p,'w').write(s)
           PY
       - run: flutter pub get
