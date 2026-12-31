@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:permission_handler/permission_handler.dart';
-import 'package:ota_update/ota_update.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 /// Is build ka number. GitHub Actions `--dart-define=BUILD_NUMBER=<run>` se bharta hai.
@@ -111,63 +110,24 @@ class _UpdatePageState extends State<UpdatePage> {
   int _pct = 0;
   String _msg = '';
 
+  // The phone's own browser downloads the file and Android's installer does the update:
+  // this is the same way the first install worked, so it does not depend on any plugin.
   Future<void> _start() async {
-    // Android needs "install unknown apps" allowed for this app before it can open the installer
+    setState(() {
+      _busy = true;
+      _msg = '';
+    });
+    bool ok = false;
     try {
-      var st = await Permission.requestInstallPackages.status;
-      if (!st.isGranted) st = await Permission.requestInstallPackages.request();
-      if (!st.isGranted) {
-        if (!mounted) return;
-        setState(() {
-          _busy = false;
-          _msg = 'پہلے سیٹنگ میں اس ایپ کو «انسٹال کی اجازت» دیں، پھر دوبارہ دبائیں۔';
-        });
-        return;
-      }
+      ok = await launchUrl(Uri.parse(widget.info.apkUrl), mode: LaunchMode.externalApplication);
     } catch (_) {}
     if (!mounted) return;
     setState(() {
-      _busy = true;
-      _pct = 0;
-      _msg = 'ڈاؤنلوڈ ہو رہا ہے...';
+      _busy = false;
+      _msg = ok
+          ? 'ڈاؤنلوڈ شروع ہو گیا ہے۔ مکمل ہونے پر فائل پر دبائیں، پھر «انسٹال» یا «اپ ڈیٹ» دبائیں۔ اس کے بعد ایپ دوبارہ کھولیں۔'
+          : 'لنک نہیں کھل سکا۔ انٹرنیٹ دیکھ کر دوبارہ کوشش کریں۔';
     });
-    try {
-      OtaUpdate()
-          .execute(widget.info.apkUrl, destinationFilename: 'kk-manager.apk')
-          .listen((e) {
-        if (!mounted) return;
-        setState(() {
-          switch (e.status) {
-            case OtaStatus.DOWNLOADING:
-              _pct = int.tryParse(e.value ?? '') ?? _pct;
-              _msg = 'ڈاؤنلوڈ ہو رہا ہے...';
-              break;
-            case OtaStatus.INSTALLING:
-              _busy = false;
-              _msg = 'انسٹال کی اسکرین کھل گئی ہے۔ "اپ ڈیٹ" دبائیں۔';
-              break;
-            case OtaStatus.PERMISSION_NOT_GRANTED_ERROR:
-              _busy = false;
-              _msg = 'انسٹال کی اجازت نہیں ملی۔ اجازت دے کر دوبارہ کوشش کریں۔';
-              break;
-            default:
-              _busy = false;
-              _msg = 'ڈاؤنلوڈ نہیں ہو سکا۔ انٹرنیٹ دیکھ کر دوبارہ کوشش کریں۔';
-          }
-        });
-      }, onError: (_) {
-        if (!mounted) return;
-        setState(() {
-          _busy = false;
-          _msg = 'ڈاؤنلوڈ نہیں ہو سکا۔ دوبارہ کوشش کریں۔';
-        });
-      });
-    } catch (_) {
-      setState(() {
-        _busy = false;
-        _msg = 'ڈاؤنلوڈ نہیں ہو سکا۔ دوبارہ کوشش کریں۔';
-      });
-    }
   }
 
   @override
