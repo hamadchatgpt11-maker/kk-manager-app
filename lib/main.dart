@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
@@ -161,20 +162,25 @@ class _HomePageState extends State<HomePage> {
   late final WebViewController _c;
   bool _loading = true;
   bool _failed = false;
+  bool _cover = true; // branded cover shown until the page paints (no white screen)
+  Timer? _coverTimer;
+  static const MethodChannel _ch = MethodChannel('kk/app');
 
   @override
   void initState() {
     super.initState();
+    _coverTimer = Timer(const Duration(seconds: 7), () { if (mounted && _cover) setState(() => _cover = false); });
     _c = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..setBackgroundColor(Colors.white)
       ..addJavaScriptChannel('KK', onMessageReceived: (m) => _onNative(m.message))
       ..setNavigationDelegate(NavigationDelegate(
+        onProgress: (p) { if (p >= 60 && _cover && mounted) setState(() => _cover = false); },
         onPageStarted: (_) { _c.runJavaScript(_bridgeJs); setState(() {
           _loading = true;
           _failed = false;
         }); },
-        onPageFinished: (_) { _c.runJavaScript(_bridgeJs); setState(() => _loading = false); },
+        onPageFinished: (_) { _c.runJavaScript(_bridgeJs); setState(() { _loading = false; _cover = false; }); },
         onWebResourceError: (e) {
           if (e.isForMainFrame ?? true) setState(() => _failed = true);
         },
@@ -242,6 +248,9 @@ class _HomePageState extends State<HomePage> {
   }
 
   @override
+  void dispose() { _coverTimer?.cancel(); super.dispose(); }
+
+  @override
   Widget build(BuildContext context) {
     return PopScope(
       canPop: false,
@@ -250,12 +259,14 @@ class _HomePageState extends State<HomePage> {
         if (await _c.canGoBack()) {
           await _c.goBack();
         } else {
-          SystemNavigator.pop();
+          // keep the app alive in the background: opening it again is instant and an unfinished bill stays on screen
+          try { await _ch.invokeMethod('toBack'); } catch (_) { SystemNavigator.pop(); }
         }
       },
       child: Scaffold(
         backgroundColor: Colors.white,
-        body: SafeArea(
+        body: Stack(children: [
+         SafeArea(
           child: Stack(children: [
             if (!_failed) WebViewWidget(controller: _c),
             if (_loading && !_failed)
@@ -284,6 +295,8 @@ class _HomePageState extends State<HomePage> {
               ),
           ]),
         ),
+         if (_cover && !_failed) Positioned.fill(child: Container(color: const Color(0xFF14264A), child: Center(child: Image.asset('assets/splash.png', width: 200)))),
+        ]),
       ),
     );
   }

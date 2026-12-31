@@ -22,6 +22,26 @@ jobs:
           sed -i 's#<manifest #<manifest xmlns:tools="http://schemas.android.com/tools" #' $M
           sed -i 's#<application#<uses-permission android:name="android.permission.INSTALL_PACKAGES" tools:node="remove"/>\n    <application#' $M
           grep -n "uses-permission\|xmlns:tools" $M
+      - name: MainActivity (back button sends the app to the background)
+        run: |
+          D=android/app/src/main/kotlin/com/faisalkutubkhana/kk_manager_app
+          mkdir -p $D
+          cat > $D/MainActivity.kt <<'KT'
+          package com.faisalkutubkhana.kk_manager_app
+
+          import io.flutter.embedding.android.FlutterActivity
+          import io.flutter.embedding.engine.FlutterEngine
+          import io.flutter.plugin.common.MethodChannel
+
+          class MainActivity : FlutterActivity() {
+              override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+                  super.configureFlutterEngine(flutterEngine)
+                  MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "kk/app").setMethodCallHandler { call, result ->
+                      if (call.method == "toBack") { moveTaskToBack(true); result.success(true) } else result.notImplemented()
+                  }
+              }
+          }
+          KT
       - name: Core library desugaring (ota_update ke liye)
         run: |
           python3 - <<'PY'
