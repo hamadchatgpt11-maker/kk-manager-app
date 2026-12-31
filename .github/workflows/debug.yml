@@ -15,7 +15,7 @@ jobs:
         run: |
           M=android/app/src/main/AndroidManifest.xml
           sed -i 's#<application#<uses-permission android:name="android.permission.INTERNET"/>\n    <uses-permission android:name="android.permission.RECORD_AUDIO"/>\n    <uses-permission android:name="android.permission.CAMERA"/>\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>\n    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>\n    <application#' $M
-          sed -i 's#android:label="[^"]*"#android:label="Kutub Khana"#' $M
+          sed -i 's#android:label="[^"]*"#android:label="Kutub Khana Manager"#' $M
       - name: Core library desugaring (ota_update ke liye)
         run: |
           python3 - <<'PY'
