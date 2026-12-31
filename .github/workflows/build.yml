@@ -37,8 +37,9 @@ jobs:
           KS: ${{ secrets.KEYSTORE_BASE64 }}
           KP: ${{ secrets.KEYSTORE_PASSWORD }}
           KA: ${{ secrets.KEY_ALIAS }}
-          KKP: ${{ secrets.KEY_PASSWORD }}
+          KKP: ${{ secrets.KEYSTORE_PASSWORD }}
         run: |
+          KP=$(printf %s "$KP" | tr -d ' \r\n'); KKP=$(printf %s "$KKP" | tr -d ' \r\n'); KA=$(printf %s "$KA" | tr -d ' \r\n')
           echo "$KS" | base64 -d > android/app/signing.keystore
           printf "storePassword=%s\nkeyPassword=%s\nkeyAlias=%s\nstoreFile=signing.keystore\n" "$KP" "$KKP" "$KA" > android/key.properties
           python3 - <<'PY'
