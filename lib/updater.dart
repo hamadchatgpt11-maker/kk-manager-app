@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:permission_handler/permission_handler.dart';
 import 'package:ota_update/ota_update.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -110,7 +111,21 @@ class _UpdatePageState extends State<UpdatePage> {
   int _pct = 0;
   String _msg = '';
 
-  void _start() {
+  Future<void> _start() async {
+    // Android needs "install unknown apps" allowed for this app before it can open the installer
+    try {
+      var st = await Permission.requestInstallPackages.status;
+      if (!st.isGranted) st = await Permission.requestInstallPackages.request();
+      if (!st.isGranted) {
+        if (!mounted) return;
+        setState(() {
+          _busy = false;
+          _msg = 'پہلے سیٹنگ میں اس ایپ کو «انسٹال کی اجازت» دیں، پھر دوبارہ دبائیں۔';
+        });
+        return;
+      }
+    } catch (_) {}
+    if (!mounted) return;
     setState(() {
       _busy = true;
       _pct = 0;
