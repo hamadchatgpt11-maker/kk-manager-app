@@ -1,0 +1,20 @@
+name: Inspect release APK
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Inspect
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+          for tag in app-5 debug-4; do
+            mkdir -p /tmp/$tag && gh release download $tag -R ${{ github.repository }} -D /tmp/$tag -p '*.apk' || continue
+            f=$(ls /tmp/$tag/*.apk | head -1)
+            out=$( { echo "== $tag $(stat -c %s $f) bytes"; $BT/aapt2 dump badging $f | grep -E "^package|sdkVersion|targetSdk|native-code|application-label:|uses-permission" ; $BT/apksigner verify --verbose --print-certs $f 2>&1 | head -12; } )
+            echo "$out"
+            echo "::notice title=$tag::$(echo "$out" | tr '\n' '|')"
+          done
