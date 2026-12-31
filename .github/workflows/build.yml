@@ -19,6 +19,16 @@ jobs:
           M=android/app/src/main/AndroidManifest.xml
           sed -i 's#<application#<uses-permission android:name="android.permission.INTERNET"/>\n    <uses-permission android:name="android.permission.RECORD_AUDIO"/>\n    <uses-permission android:name="android.permission.CAMERA"/>\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>\n    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>\n    <application#' $M
           sed -i 's#android:label="[^"]*"#android:label="Kutub Khana"#' $M
+      - name: Core library desugaring (ota_update ke liye)
+        run: |
+          python3 - <<'PY'
+          p='android/app/build.gradle.kts'
+          s=open(p).read()
+          if 'isCoreLibraryDesugaringEnabled' not in s:
+              s=s.replace('compileOptions {','compileOptions {\n        isCoreLibraryDesugaringEnabled = true',1)
+              s+='\ndependencies {\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.0.4")\n}\n'
+          open(p,'w').write(s)
+          PY
       - name: Signing (secrets se)
         env:
           KS: ${{ secrets.KEYSTORE_BASE64 }}
