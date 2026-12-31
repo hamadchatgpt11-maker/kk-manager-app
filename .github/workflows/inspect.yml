@@ -11,10 +11,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
-          for tag in app-6 app-8 app-10 app-12; do
+          for tag in app-6 app-8 app-10 app-11 app-12; do
             mkdir -p /tmp/$tag && gh release download $tag -R ${{ github.repository }} -D /tmp/$tag -p '*.apk' || continue
             f=$(ls /tmp/$tag/*.apk | head -1)
-            out=$( { echo "== $tag $(stat -c %s $f) bytes"; $BT/aapt2 dump badging $f | grep -E "^package|sdkVersion|targetSdk|native-code|application-label:|uses-permission" ; $BT/apksigner verify --verbose --print-certs $f 2>&1 | head -12; } )
+            out=$( { echo "== $tag $(stat -c %s $f) bytes"; $BT/aapt2 dump badging $f | grep -E "^package"; $BT/apksigner verify --print-certs $f 2>&1 | grep -E "SHA-256"; unzip -p $f AndroidManifest.xml >/dev/null; $BT/aapt2 dump xmltree --file AndroidManifest.xml $f | grep -E "authorities|A: android:name.*(provider|FileProvider)" | head -8; } )
             echo "$out"
             echo "::notice title=$tag::$(echo "$out" | tr '\n' '|')"
           done
